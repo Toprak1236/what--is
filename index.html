@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Sohbet - İki Tarafa Mesaj</title>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;height:100vh;overflow:hidden;background:#111b21}
+    .container-fluid{height:100vh;padding:0}
+    .sidebar{background:#111b21;height:100vh;border-right:1px solid #2a3942;display:flex;flex-direction:column}
+    .sidebar-header{background:#202c33;padding:12px;display:flex;justify-content:space-between;align-items:center}
+    .sidebar-header h5{color:#e9edef;margin:0;font-size:16px}
+    .contacts-top{padding:10px 12px;border-bottom:1px solid #2a3942}
+    .contacts-top .form-control{background:#202c33;border:none;color:#e9edef}
+    .contacts-top .btn{white-space:nowrap}
+    .chat-list{overflow-y:auto;flex:1}
+    .chat-item{padding:12px 15px;border-bottom:1px solid #2a3942;cursor:pointer;display:flex;align-items:center;transition:background .15s}
+    .chat-item:hover{background:#202c33}
+    .chat-item.active{background:#2a3942}
+    .chat-item img{width:44px;height:44px;border-radius:50%;margin-right:12px}
+    .chat-item-name{color:#e9edef;font-weight:600}
+    .chat-area{height:100vh;display:flex;flex-direction:column;background:#0b141a}
+    .chat-header{background:#202c33;padding:10px 15px;display:flex;align-items:center;justify-content:space-between;border-left:1px solid #2a3942}
+    .chat-header img{width:40px;height:40px;border-radius:50%;margin-right:12px}
+    .chat-messages{flex:1;overflow-y:auto;padding:18px;background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect fill="%23202c33" width="100" height="100"/><path d="M0 0L50 50L0 100" stroke="%231a252d" stroke-width="0.5" fill="none"/></svg>');background-size:400px 400px}
+    .message{display:flex;margin-bottom:14px}
+    .message.sent{justify-content:flex-end}
+    .message-content{max-width:70%;padding:10px 12px;border-radius:8px;position:relative}
+    .message.received .message-content{background:#202c33;color:#e9edef}
+    .message.sent .message-content{background:#005c4b;color:#e9edef}
+    .message-sender{font-size:12px;font-weight:700;opacity:0.85;margin-bottom:6px}
+    .message-text{margin-bottom:6px;word-wrap:break-word}
+    .message-time{font-size:11px;color:#8696a0;text-align:right}
+    .chat-input{background:#202c33;padding:10px 12px;display:flex;align-items:center;gap:10px;border-left:1px solid #2a3942}
+    .chat-input input{flex:1;background:#2a3942;border:none;color:#e9edef;padding:10px 12px;border-radius:8px;font-size:15px}
+    .send-btn{background:#00a884;color:#111b21;border:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer}
+    .welcome-screen{height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#222e35;border-left:1px solid #2a3942}
+    .login-btn{background:#00a884;border:none;color:#111b21;padding:8px 12px;border-radius:8px;font-weight:700;cursor:pointer}
+    ::-webkit-scrollbar{width:8px}
+    ::-webkit-scrollbar-thumb{background:#374248;border-radius:10px}
+    .small-muted{font-size:12px;color:#8696a0}
+  </style>
+</head>
+<body>
+  <div class="container-fluid">
+    <div class="row h-100 g-0">
+      <!-- Sidebar -->
+      <div class="col-md-4 col-lg-3 p-0 sidebar" id="sidebar">
+        <div class="sidebar-header">
+          <h5>Kişiler</h5>
+          <div>
+            <button class="btn btn-sm btn-outline-light" id="loginBtn">Giriş</button>
+            <button class="btn btn-sm btn-outline-light d-none" id="logoutBtn">Çıkış</button>
+          </div>
+        </div>
+
+        <div class="contacts-top">
+          <div class="mb-2">
+            <input id="addNameInput" class="form-control mb-2" placeholder="İsim (örn: Ahmet)">
+            <input id="addEmailInput" class="form-control" placeholder="E-posta (gmail) yazın">
+          </div>
+          <div class="d-flex gap-2">
+            <button id="saveContactBtn" class="btn btn-sm btn-success">Kaydet</button>
+            <div class="small-muted align-self-center">Kaydettiğiniz kişiye mesaj gönderebilirsiniz</div>
+          </div>
+        </div>
+
+        <div class="search-box p-2">
+          <input type="text" placeholder="Ara..." id="searchInput" class="form-control">
+        </div>
+
+        <div class="chat-list" id="chatList"></div>
+      </div>
+
+      <!-- Sağ panel -->
+      <div class="col-md-8 col-lg-9 p-0">
+        <div class="welcome-screen" id="welcomeScreen">
+          <i class="fas fa-comments" style="font-size:96px;color:#374248;margin-bottom:20px;"></i>
+          <h3 style="color:#e9edef">Sohbet</h3>
+          <p class="small-muted" style="text-align:center;max-width:420px">Google hesabınla giriş yap, isim + gmail ile kişi ekle ve onlara mesaj gönder.</p>
+          <div style="margin-top:14px">
+            <button class="login-btn" id="welcomeLoginBtn"><i class="fab fa-google"></i> Google ile Giriş Yap</button>
+          </div>
+        </div>
+
+        <div class="chat-area d-none" id="chatArea">
+          <div class="chat-header d-flex align-items-center">
+            <div class="d-flex align-items-center">
+              <img src="https://ui-avatars.com/api/?name=User&background=00a884&color=fff" id="chatHeaderAvatar" alt="Avatar">
+              <div style="margin-left:10px">
+                <div id="chatHeaderName" style="color:#e9edef;font-weight:700">Kullanıcı</div>
+                <div id="chatHeaderStatus" class="small-muted">çevrimiçi</div>
+              </div>
+            </div>
+            <div></div>
+          </div>
+
+          <div class="chat-messages" id="chatMessages"></div>
+
+          <div class="chat-input">
+            <input id="messageInput" placeholder="Bir mesaj yazın">
+            <button class="send-btn" id="sendBtn" title="Gönder"><i class="fas fa-paper-plane"></i></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase + App -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+    import {
+      getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence
+    } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+    import {
+      getFirestore, collection, doc, setDoc, addDoc, onSnapshot, query, where, getDocs, orderBy, serverTimestamp, getDoc, updateDoc
+    } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+
+    /* ====== Buraya kendi firebase config'inizi koyun ====== */
+    const firebaseConfig = {
+      apiKey: "AIzaSyDI0lC7bhuvXu6MHJYTmX9VETyU5fglZS4",
+      authDomain: "deneme-58622.firebaseapp.com",
+      projectId: "deneme-58622",
+      storageBucket: "deneme-58622.appspot.com",
+      messagingSenderId: "842705198192",
+      appId: "1:842705198192:web:b4e9973bda2e391a93a8b5"
+    };
+
+    /* ===== Başlat ===== */
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    await setPersistence(auth, browserLocalPersistence);
+    const provider = new GoogleAuthProvider();
+
+    /* ===== DOM ===== */
+    const loginBtn = document.getElementById("loginBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const welcomeLoginBtn = document.getElementById("welcomeLoginBtn");
+
+    const addNameInput = document.getElementById("addNameInput");
+    const addEmailInput = document.getElementById("addEmailInput");
+    const saveContactBtn = document.getElementById("saveContactBtn");
+    const chatList = document.getElementById("chatList");
+    const searchInput = document.getElementById("searchInput");
+
+    const welcomeScreen = document.getElementById("welcomeScreen");
+    const chatArea = document.getElementById("chatArea");
+    const chatHeaderAvatar = document.getElementById("chatHeaderAvatar");
+    const chatHeaderName = document.getElementById("chatHeaderName");
+    const chatHeaderStatus = document.getElementById("chatHeaderStatus");
+    const chatMessages = document.getElementById("chatMessages");
+    const messageInput = document.getElementById("messageInput");
+    const sendBtn = document.getElementById("sendBtn");
+
+    /* ===== Durum ===== */
+    let currentUser = null;
+    let activeContact = null;   // { contactId, name, email, isReal }
+    let activeRoomId = null;
+    let msgUnsub = null;
+    let contactsUnsub = null;
+
+    /* ===== Yardımcılar ===== */
+    const avatarOf = (name) => `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=00a884&color=fff`;
+    const roomIdOf = (uid1, uid2) => [uid1, uid2].sort().join("_");
+    const fmtTime = (ts) => {
+      if (!ts) return "";
+      const d = ts.toDate ? ts.toDate() : new Date(ts);
+      return d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+    };
+    const encodeUnknownId = (email) => "unknown_" + btoa(email).replace(/=/g, "");
+
+    function showChatArea() { welcomeScreen.classList.add("d-none"); chatArea.classList.remove("d-none"); }
+    function showWelcome() { chatArea.classList.add("d-none"); welcomeScreen.classList.remove("d-none"); }
+
+    /* ===== Auth ===== */
+    async function doLogin() { await signInWithPopup(auth, provider); }
+    function doLogout() { signOut(auth); }
+
+    loginBtn.addEventListener("click", doLogin);
+    welcomeLoginBtn.addEventListener("click", doLogin);
+    logoutBtn.addEventListener("click", doLogout);
+
+    onAuthStateChanged(auth, async (u) => {
+      if (u) {
+        currentUser = u;
+        loginBtn.classList.add("d-none");
+        logoutBtn.classList.remove("d-none");
+        // users koleksiyonuna kaydet/merge
+        await setDoc(doc(db, "users", u.uid), {
+          uid: u.uid, name: u.displayName, email: u.email, photo: u.photoURL, lastLogin: serverTimestamp()
+        }, { merge: true });
+
+        listenContacts();
+      } else {
+        currentUser = null;
+        loginBtn.classList.remove("d-none");
+        logoutBtn.classList.add("d-none");
+        if (msgUnsub) { msgUnsub(); msgUnsub = null; }
+        if (contactsUnsub) { contactsUnsub(); contactsUnsub = null; }
+        chatList.innerHTML = "";
+        chatMessages.innerHTML = "";
+        activeContact = null;
+        activeRoomId = null;
+        showWelcome();
+      }
+    });
+
+    /* ===== Listen Contacts (current user's saved contacts) ===== */
+    function listenContacts() {
+      if (!currentUser) return;
+      const contactsCol = collection(db, "users", currentUser.uid, "contacts");
+      if (contactsUnsub) contactsUnsub();
+      contactsUnsub = onSnapshot(contactsCol, (snap) => {
+        chatList.innerHTML = "";
+        const arr = [];
+        snap.forEach(d => arr.push(d.data()));
+        arr.sort((a,b) => (a.name||"").localeCompare(b.name||""));
+        for (const c of arr) {
+          const item = document.createElement("div");
+          item.className = "chat-item";
+          item.dataset.contactId = c.contactId;
+          item.innerHTML = `
+            <img src="${avatarOf(c.name||'İsimsiz')}" alt="">
+            <div>
+              <div class="chat-item-name">${c.name || "İsimsiz Kullanıcı"}</div>
+              <div class="small-muted" style="font-size:12px">${c.email || ""}</div>
+            </div>
+          `;
+          item.onclick = () => openChat(c);
+          chatList.appendChild(item);
+        }
+      });
+    }
+
+    /* ===== Save Contact (name + email) =====
+       - If user exists in /users, we use their uid (isReal=true).
+       - If not exists, create unknown id (isReal=false).
+    ===== */
+    saveContactBtn.addEventListener("click", async () => {
+      const email = (addEmailInput.value || "").trim().toLowerCase();
+      const nameInput = (addNameInput.value || "").trim();
+      if (!email) { alert("E-posta girin."); return; }
+      if (!currentUser) { alert("Önce giriş yapın."); return; }
+
+      const q = query(collection(db, "users"), where("email", "==", email));
+      const snap = await getDocs(q);
+      let contactId, name, isReal;
+      if (!snap.empty) {
+        const u = snap.docs[0].data();
+        contactId = u.uid;
+        name = nameInput || u.name || u.email || "Kullanıcı";
+        isReal = true;
+      } else {
+        contactId = encodeUnknownId(email);
+        name = nameInput || "İsimsiz Kullanıcı";
+        isReal = false;
+      }
+
+      // kaydet
+      await setDoc(doc(db, "users", currentUser.uid, "contacts", contactId), {
+        contactId, name, email, isReal, savedAt: serverTimestamp()
+      }, { merge: true });
+
+      addEmailInput.value = "";
+      addNameInput.value = "";
+      alert(`${name} kaydedildi.${isReal ? "" : " (Kullanıcı kayıtlı değil; mesaj gönderilemez.)"}`);
+    });
+
+    /* ===== Open Chat ===== */
+    function openChat(contact) {
+      activeContact = contact;
+      // roomId uses currentUser.uid and contact.contactId (which should be real uid for isReal)
+      activeRoomId = roomIdOf(currentUser.uid, contact.contactId);
+      showChatArea();
+
+      chatHeaderAvatar.src = avatarOf(contact.name || "İsimsiz");
+      chatHeaderName.textContent = contact.name || "İsimsiz Kullanıcı";
+      chatHeaderStatus.textContent = contact.isReal ? "kayıtlı kullanıcı" : "kayıtlı değil";
+
+      if (msgUnsub) { msgUnsub(); msgUnsub = null; }
+      chatMessages.innerHTML = "";
+
+      const q = query(collection(db, `chats/${activeRoomId}/messages`), orderBy("timestamp"));
+      msgUnsub = onSnapshot(q, (snapshot) => {
+        chatMessages.innerHTML = "";
+        snapshot.forEach(docSnap => {
+          const m = docSnap.data();
+          const mine = m.sender === currentUser.uid;
+          const div = document.createElement("div");
+          div.className = `message ${mine ? 'sent' : 'received'}`;
+          const html = `
+            <div class="message-content">
+              <div class="message-sender">${m.senderName || 'Bilinmeyen'}</div>
+              <div class="message-text">${m.text || ''}</div>
+              <div class="message-time">${fmtTime(m.timestamp)} ${mine ? '<i class="fas fa-check-double"></i>' : ''}</div>
+            </div>`;
+          div.innerHTML = html;
+          chatMessages.appendChild(div);
+        });
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      });
+    }
+
+    /* ===== Send Message (text) =====
+       - Only allow sending if activeContact.isReal === true (i.e. recipient is registered).
+       - After sending, ensure recipient has sender in their contacts so they see chat.
+    ===== */
+    async function sendMessage() {
+      const text = (messageInput.value || "").trim();
+      if (!text) return;
+      if (!currentUser) { alert("Önce giriş yapın."); return; }
+      if (!activeContact || !activeRoomId) { alert("Önce bir kişiyi seçin."); return; }
+      if (!activeContact.isReal) {
+        alert("Bu kişi kayıtlı değil. Kayıtlı kullanıcılara mesaj gönderebilirsiniz.");
+        return;
+      }
+
+      // add message
+      await addDoc(collection(db, `chats/${activeRoomId}/messages`), {
+        type: "text",
+        text,
+        sender: currentUser.uid,
+        senderName: currentUser.displayName,
+        timestamp: serverTimestamp()
+      });
+
+      // update chat summary
+      await setDoc(doc(db, "chats", activeRoomId), {
+        participants: [currentUser.uid, activeContact.contactId],
+        lastMessage: text,
+        lastTimestamp: serverTimestamp()
+      }, { merge: true });
+
+      // ensure recipient has us in their contacts (so they'll see our chat)
+      try {
+        const recipContactRef = doc(db, "users", activeContact.contactId, "contacts", currentUser.uid);
+        const recipContactSnap = await getDoc(recipContactRef);
+        if (!recipContactSnap.exists()) {
+          // write a contact document for recipient
+          await setDoc(recipContactRef, {
+            contactId: currentUser.uid,
+            name: currentUser.displayName || "Bilinmeyen",
+            email: currentUser.email || "",
+            isReal: true,
+            savedAt: serverTimestamp()
+          }, { merge: true });
+        } else {
+          // optionally update name/email if changed
+          await updateDoc(recipContactRef, {
+            name: currentUser.displayName || recipContactSnap.data().name,
+            email: currentUser.email || recipContactSnap.data().email
+          }).catch(() => {});
+        }
+      } catch (err) {
+        console.warn("Recipient contact write failed:", err);
+      }
+
+      messageInput.value = "";
+    }
+
+    sendBtn.addEventListener("click", sendMessage);
+    messageInput.addEventListener("keypress", e => { if (e.key === "Enter") sendMessage(); });
+
+    /* ===== Search contacts filter ===== */
+    searchInput.addEventListener("input", (e) => {
+      const term = (e.target.value || "").toLowerCase();
+      const items = document.querySelectorAll(".chat-item");
+      items.forEach(item => {
+        const name = item.querySelector(".chat-item-name")?.textContent?.toLowerCase() || "";
+        item.style.display = name.includes(term) ? "flex" : "none";
+      });
+    });
+
+    /* ===== Uyarı: push bildirimleri yok ===== */
+    // Bu uygulama push bildirimleri (FCM) içermez. Karşı taraf uygulamayı açtığında onSnapshot ile görecektir.
+
+  </script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
